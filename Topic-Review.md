@@ -201,3 +201,72 @@ What else should an order do when a user checks out? We'll need to give the orde
 
 Our model tests are now passing - let's move on to the feature tests. 
 
+### Feature Tests
+
+We have a view built out for us already - it lists out each item with an "Add to Cart" button. Clicking this button takes use to the `create` action in our LineItems controller, which is currently undefined. 
+
+When we run rspec, we see a bunch of errors about no `cart_id` in the session. This is the moment in time when we need to create a cart in our session. 
+
+First, let's add a create action in our line items controller. This is the moment in time when we'll need to 1. check if we have any cart information stored in the session. If so, add an item to that cart. Otherwise, we'll need to create a cart first and then add to it. In pseudo-code, this would look something like: 
+
+```ruby
+class LineItemsController < ApplicationController
+
+  def create
+    # check to see if the user has a cart already
+    # if they do, add an item to that cart
+    # otherwise, create a new cart and then add to it
+  end
+
+```
+
+Let's actually code this out:
+
+```ruby
+class LineItemsController < ApplicationController
+
+  def create
+    if session[:cart_id]  # check to see if the user has a cart already
+      cart = Cart.find(session[:cart_id])
+    else
+      cart = Cart.create
+      session[:cart_id] = cart.id
+    end
+    new_item = cart.add_item(params[:item_id])
+    new_item.save
+    redirect_to cart_path(cart)
+  end
+
+```
+
+This will work, but now this LineItems create action knows an awful lot about creating carts. Let's abstract this into a method in our application controller called `initialize_cart`. 
+
+```ruby
+class ApplicationController < ActionController::Base
+
+  def initialize_cart
+    if session[:cart_id]  # check to see if the user has a cart already
+      @cart = Cart.find(session[:cart_id])
+    else
+      @cart = Cart.create
+      session[:cart_id] = @cart.id
+    end
+  end
+
+```
+
+We can now call on this method before our create action in the LineItemsController.
+
+```ruby
+class LineItemsController < ApplicationController
+  before_action :load_cart, only: [:create]
+
+  def create
+    new_item = @cart.add_item(params[:item_id])
+    new_item.save
+    redirect_to cart_path(@cart)
+  end
+    
+end
+```
+
