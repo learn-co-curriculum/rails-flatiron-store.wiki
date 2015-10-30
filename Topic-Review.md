@@ -195,6 +195,7 @@ What else should an order do when a user checks out? We'll need to give the orde
   def change_inventory
     self.cart.line_items.each do |line_item|
       line_item.item.inventory -= line_item.quantity
+      line_items.item.save
     end
   end
 ```
